@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gait Lab · 步态与人机力矩</title>
+<style>
+*{box-sizing:border-box}
+:root{--muted:#e7eef2;--background:white;--viz-series-1:#007968;--viz-series-2:#c55a1b;--ink:#132f43;--line:#dae3e7}
+body{background:#f2f6f7;color:var(--ink);font:16px/1.5 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;margin:0}
+main{max-width:1190px;margin:auto;padding:22px}
+header,.row,nav,.keys{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:20px}
+.brand{letter-spacing:.16em;color:var(--viz-series-1);font:bold 12px system-ui}
+h1{font-size:clamp(24px,3vw,34px);margin:4px 0 0;letter-spacing:-.03em}
+button,select{background:white;border:1px solid #c6d4dc;color:var(--ink);font:inherit;font-size:14px;padding:8px 14px;cursor:pointer;border-radius:8px;min-height:40px}
+button:hover,select:hover{border-color:#008470;background:#edf9f6}
+#play{background:#11374a;color:white;min-width:100px}
+.dashboard{display:grid;grid-template-columns:36% 64%;background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.scene{display:block;margin:auto;width:100%;max-width:354px}
+aside,.data,.controls{padding:22px 26px;min-width:0}
+aside{background:#fafdfe;border-right:1px solid var(--line)}
+h2{margin:0;font-size:22px}small,.muted,footer{color:#526979;font-size:14px}
+#pct,#helpval{font-size:24px;font-weight:650;color:var(--viz-series-1)}
+.keys{justify-content:center;font-size:14px}
+i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--tone);margin-right:6px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0 15px}
+.metrics div{border-top:3px solid var(--tone);padding-top:8px}
+.metrics output{display:block;color:var(--tone);font-size:clamp(20px,2.7vw,32px);font-weight:650}
+#plot{width:100%;height:198px;display:block;cursor:crosshair;touch-action:pan-y}
+.controls{grid-column:1/-1;border-top:1px solid var(--line)}
+input{cursor:pointer;width:100%;margin:6px 0;accent-color:var(--viz-series-1);height:26px}
+#assist{accent-color:var(--viz-series-2)}
+#events{display:flex;gap:5px;flex-wrap:wrap}
+#events button{flex:1;white-space:nowrap;padding:5px 9px;font-size:13px}
+#events button[aria-pressed=true]{background:#dff3ed;color:#07574f;border-color:#86c7bc}
+details{margin-top:18px;background:white;padding:15px 21px;border-radius:12px}
+summary{cursor:pointer;font-weight:600}
+footer{padding:15px 2px}
+@media(max-width:800px){.dashboard{display:block}aside{border-right:0;border-bottom:1px solid var(--line)}main{padding:12px}.scene{max-width:245px}aside,.data,.controls{padding:14px}.metrics{font-size:13px}header,nav{gap:6px}button,select{padding:7px 10px}}
+</style></head>
+<body><main>
+<header><div><div class="brand">GAIT LAB &nbsp; / &nbsp; 01</div><h1 data-en="Walking with robotic assistance">步态训练中的人机力矩分配</h1></div>
+<nav><button id="lang">English</button><button id="csv" data-en="Export CSV">导出 CSV</button><button id="save" data-en="Save HTML">保存 HTML</button></nav></header>
+<div class="dashboard">
+<aside><div class="row"><h2 id="stage"></h2><output id="pct"></output></div>
+<div id="support" class="muted"></div>
+<svg xmlns="http://www.w3.org/2000/svg" class="scene" viewBox="0 0 320 386" role="img" aria-label="跑台侧视图，右腿和外骨骼随步态时相移动，浅色为左腿">
+<defs><pattern id="yk-belt" width="32" height="14" patternUnits="userSpaceOnUse"><path d="M4 0L0 14" stroke="currentColor" opacity=".42"/></pattern></defs>
+<g stroke="currentColor" fill="none" opacity=".38"><path d="M34 354V17Q34 8 44 8H182" stroke-width="5"/><path d="M40 354V20H178"/><path d="M35 176H71V204H35" stroke-width="3"/></g>
+<path d="M44 176H76L136 190" stroke="currentColor" stroke-width="7" fill="none" opacity=".34" id="brace"/>
+<path d="M92 15L128 160M119 15L158 160" stroke="currentColor" stroke-width="2" opacity=".45" id="sling"/>
+<g id="far" opacity=".28" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none"><path stroke-width="22"/><path stroke-width="8"/></g>
+<g id="upper">
+<path d="M-17 -7Q-8 -35 -21 -76Q-26 -100 -5 -104L17 -99Q28 -91 21 -67L15 -30L18 -2Q2 17 -17 -7Z" fill="var(--muted)" stroke="currentColor" stroke-width="1.4"/>
+<path d="M1 -99L4 -113" stroke="currentColor" stroke-width="14" opacity=".5"/>
+<path d="M-10 -107Q-25 -139 -3 -149Q22 -157 23 -132L29 -123L23 -121L20 -110Q18 -106 9 -108L7 -101Z" fill="var(--muted)" stroke="currentColor" stroke-width="1.4"/>
+<path d="M-20 -26L19 -27L19 -14L-20 -12Z" fill="currentColor" opacity=".55"/>
+<path id="arm" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/>
+</g>
+<g stroke-linejoin="round" stroke-linecap="round" fill="none">
+<path id="thigh" stroke="var(--viz-series-1)" opacity=".36" stroke-width="26"/>
+<path id="shin" stroke="var(--viz-series-1)" opacity=".4" stroke-width="20"/>
+<path id="shoe" stroke="var(--viz-series-1)" stroke-width="8"/>
+<path id="rail" stroke="var(--viz-series-2)" stroke-width="5"/>
+<path id="cuffs" stroke="var(--viz-series-2)" stroke-width="9"/>
+</g>
+<circle id="hip" r="9" fill="var(--background)" stroke="var(--viz-series-2)" stroke-width="4"/>
+<g id="motor"><circle r="12" fill="var(--background)" stroke="var(--viz-series-2)" stroke-width="4"/><circle r="5" fill="var(--viz-series-1)"/></g>
+<path id="leader" stroke="currentColor" opacity=".55" fill="none"/>
+<text x="309" y="202" text-anchor="end" id="kval"></text>
+<text x="309" y="175" text-anchor="end" class="text-small"><tspan data-en="Knee flexion">右膝屈曲</tspan></text>
+<rect x="12" y="354" width="296" height="17" rx="8" fill="var(--muted)" stroke="currentColor" stroke-opacity=".45"/>
+<rect x="19" y="356" width="282" height="12" fill="url(#yk-belt)"/>
+<path id="contact" stroke="var(--viz-series-1)" stroke-width="4" stroke-linecap="round"/>
+<text x="304" y="40" text-anchor="end" class="text-small"><tspan data-en="Forward →">行进方向 →</tspan></text>
+</svg>
+<div class="keys"><span><i style="--tone:#007968"></i><span data-en="Right leg">右腿</span></span><span><i style="--tone:#c55a1b"></i><span data-en="Robot">机器人</span></span><span><i style="--tone:#a3b3bc"></i><span data-en="Left leg">左腿</span></span></div></aside>
+<section class="data">
+<div class="row"><h2 data-en="Right knee moment">右膝力矩</h2><small data-en="Extension + / Flexion −   ·   N·m">伸膝为正，屈膝为负　N·m</small></div>
+<div class="metrics">
+<div style="--tone:#132f43"><span data-en="Total demand">力矩总需求</span><output id="total"></output></div>
+<div style="--tone:#c55a1b"><span data-en="Robot">机器人辅助</span><output id="robot"></output></div>
+<div style="--tone:#007968"><span data-en="Human net">人体净力矩</span><output id="human"></output></div></div>
+<canvas id="plot" role="img" aria-label="Right knee moments over one simulated gait cycle"></canvas>
+<div class="row muted"><span data-en="Stance 0–60%">支撑期 0–60%</span><span data-en="Swing 60–100%">摆动期 60–100%</span></div>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0 10px">
+<div class="row"><label for="assist" data-en="Simulated robot assistance">模拟机器人辅助比例</label><output id="helpval"></output></div>
+<input type="range" min="0" max="100" value="50" id="assist"><div class="row muted"><span data-en="No assistance">无辅助</span><span data-en="Full assistance">全额辅助</span></div>
+</section>
+<section class="controls">
+<div class="row"><label for="phase" data-en="Right gait cycle">右侧步态周期</label><nav>
+<button id="play"></button><button id="once" data-en="One cycle">单周期</button>
+<select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+<button id="reset" data-en="Reset">重置</button></nav></div>
+<input type="range" id="phase" value="12" min="0" max="100" step=".1"><div id="events"></div></section>
+</div>
+<details><summary data-en="Model assumptions and equations">模型假设与计算公式</summary>
+<p>τ<sub>robot</sub> = α τ<sub>total</sub> &nbsp; · &nbsp; τ<sub>human</sub> = (1 − α) τ<sub>total</sub></p>
+<p data-en="The two-link leg model uses 0.43 m segments and a prescribed ankle path. The knee angle follows the cosine rule. The opposite leg is offset by half a cycle.">每侧大腿和小腿各长 0.43 米。根据预设踝关节轨迹，用余弦定理求膝角。左右腿相差半个步态周期。</p>
+<p data-en="The signed total moment is an illustrative input interpolated from 20 samples. Changing α redistributes this moment while holding gait fixed. Identical curves overlap. One cycle plays in 7.5 seconds at 1×.">总力矩来自 20 个教学样本的周期插值。改变辅助比例 α 时步态不变，只改变力矩分配。数值相同的曲线会重合。1× 慢放周期为 7.5 秒。</p>
+</details>
+<footer data-en="Simulated data only. Net human moment includes passive effects and cannot quantify voluntary effort. No device connection or clinical use.">仅供教学模拟。人体净力矩包含被动成分，不能代表主动肌力。未连接医疗设备，不用于临床决策。</footer>
+</main>
+<script id="initial" type="application/json">{"p":12,"a":50,"speed":1,"en":false}</script>
+<script>
+const pi=Math.PI,cos=Math.cos,sin=Math.sin;
+function curve(a,t){
+const n=a.length,u=(t%100)*n/100,k=Math.floor(u),r=u-k,v=i=>a[(k+i+n)%n],p=v(0),q=v(1),m=(q-v(-1))/2,l=(v(2)-p)/2;
+return p+r*(m+r*(3*(q-p)-2*m-l+r*(2*(p-q)+m+l)));
+}
+// Coordinates in the original side-view diagram: metres to pixels.
+const point=(x,h)=>[141+188*x,354-188*h];
+function leg(t,H){
+let x=t<=60?.24-.008*t:curve([.24,.2,.16,.12,.08,.04,0,-.04,-.08,-.12,-.16,-.2,-.24,-.25,-.19,-.076,.062,.172,.24,.258],t);
+let a=curve([14,4,0,0,0,0,0,0,0,-3,-10,-21,-34,-34,-24,-12,-4,1,7,12],t)*pi/180;
+let rise= t<=60?0:.094*sin(pi*(t-60)/40)**1.4;
+let h=.021+.054*cos(a)+Math.max(.060*sin(a),-.15*sin(a))+rise;
+let dy=H-h,D=Math.hypot(x,dy),z=Math.sqrt(Math.max(0,.43**2-D**2/4));
+let hip=point(0,H),k=point(x/2+dy*z/D,H-dy/2+x*z/D),ankle=point(x,h);
+const sole=r=>point(x+r*cos(a)+.054*sin(a),h+r*sin(a)-.054*cos(a));
+let heel=sole(-.06),toe=sole(.15);
+return {D,hip,k,ankle,heel,toe,angle:2*Math.acos(Math.min(1,D/.86))*180/pi,shoe:'M'+ankle+'L'+heel+'L'+toe};
+}
+
+// Moment in N·m, positive for knee extension. Teaching profile at 5% intervals.
+// This is an input, not an inverse-dynamics estimate.
+const moments = [-4,18,35,32,22,11,2,-7,-12,-8,1,8,6,-2,-7,-4,2,5,-2,-10];
+function sample(p, assistance) {
+  for (const v of [p, assistance]) {
+    if (!Number.isFinite(v) || v < 0 || v > 100) throw new RangeError('Expected 0 to 100');
+  }
+  const t = p % 100;
+  const H = curve([.909,.904,.909,.92,.927,.93,.929,.925,.919,.913],t*2);
+  const total = curve(moments,t);
+  const robot = total * assistance/100;
+  return {p,t,right:leg(t,H),left:leg((t+50)%100,H),total,robot,human:total-robot,
+    stage: p===100?8:t===0?0:t<10?1:t<30?2:t<50?3:t<60?4:t<73?5:t<87?6:7,
+    support: t<10 || (t>=50 && t<60)?0:t<50?1:2};
+}
+if (typeof module !== 'undefined') module.exports = {sample};
+
+const el=id=>document.getElementById(id);
+const set=(id,d)=>el(id).setAttribute('d',d),txt=(id,v)=>el(id).textContent=v;
+function pose({right:r,left:l,t}){
+const {hip,k,ankle}=r;
+let f=el('far').children;f[0].setAttribute('d','M'+hip+'L'+l.k+'L'+l.ankle);f[1].setAttribute('d',l.shoe);
+el('upper').setAttribute('transform','translate('+hip+')');
+let swing=24*cos(2*pi*t/100);
+set('arm','M0 -88L'+(-7-swing)+' -47L'+(17-1.55*swing)+' -16');
+set('sling','M90 10L123 '+(hip[1]-21)+'M113 10L158 '+(hip[1]-21));
+set('brace','M35 178H82L'+hip);
+set('thigh','M'+hip+'L'+k);set('shin','M'+k+'L'+ankle);set('shoe',r.shoe);
+function cuff(a,b,u,width){let x=a[0]+u*(b[0]-a[0]),y=a[1]+u*(b[1]-a[1]),dx=width*(b[1]-a[1])/81,dy=width*(a[0]-b[0])/81;return 'M'+[x-dx,y-dy]+'L'+[x+dx,y+dy]}
+set('cuffs',cuff(hip,k,.57,15)+cuff(k,ankle,.52,12));
+set('rail','M'+hip+'L'+k+'L'+ankle);
+el('hip').setAttribute('cx',hip[0]);el('hip').setAttribute('cy',hip[1]);
+el('motor').setAttribute('transform','translate('+k+')');
+set('leader','M'+[k[0]+14,k[1]]+'L254 207H309');
+txt('kval',r.angle.toFixed(1)+'°');
+let cx=r.heel[1]>r.toe[1]?r.heel[0]:r.toe[0];
+set('contact',t>=60?'':t>8&&t<43?'M'+r.heel[0]+' 354H'+r.toe[0]:'M'+(cx-5)+' 354h10');
+el('yk-belt').setAttribute('patternTransform','translate('+(-t*1.504)+' 0)');
+}
+const phase=el('phase'),assist=el('assist'),speed=el('speed'),plot=el('plot');
+const initial=JSON.parse(el('initial').textContent);
+let en=initial.en, anim=0, position=initial.p;
+phase.value=position;assist.value=initial.a;speed.value=initial.speed;
+const names=[
+ ['初始接触','负重反应','支撑中期','支撑末期','预摆动期','摆动初期','摆动中期','摆动末期','再次着地'],
+ ['Initial contact','Loading response','Mid stance','Terminal stance','Pre-swing','Initial swing','Mid swing','Terminal swing','Next contact']
+];
+const labels=[...document.querySelectorAll('[data-en]')];
+labels.forEach(l=>l.dataset.zh=l.textContent);
+const ticks=[0,5,15,40,55,65,75,90,100];
+const events=ticks.map(t=>{
+  const b=document.createElement('button');
+  b.onclick=()=>seek(t);
+  el('events').appendChild(b);
+  return b;
+});
+function chart(s) {
+  const w=plot.clientWidth,h=plot.clientHeight,r=window.devicePixelRatio||1;
+  if(plot.width!==Math.round(w*r)||plot.height!==Math.round(h*r)){
+    plot.width=Math.round(w*r);plot.height=Math.round(h*r);
+  }
+  const c=plot.getContext('2d'),x=p=>35+p*(w-55)/100,y=m=>10+(40-m)*(h-38)/55;
+  c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);
+  c.fillStyle='#edf4f6';c.fillRect(x(60),10,x(100)-x(60),h-38);
+  c.font='12px system-ui';c.fillStyle='#526979';c.textAlign='right';
+  for(const m of [-10,0,10,20,30,40]){
+    c.strokeStyle=m?'#d7e2e6':'#849eaa';c.lineWidth=1;
+    c.beginPath();c.moveTo(35,y(m));c.lineTo(x(100),y(m));c.stroke();
+    c.fillText(m,28,y(m)+4);
+  }
+  c.textAlign='center';
+  for(let p=0;p<=100;p+=20)c.fillText(p+'%',x(p),h-6);
+  c.strokeStyle='#849eaa';c.beginPath();c.moveTo(x(s.p),10);c.lineTo(x(s.p),h-28);c.stroke();
+  const a=+assist.value/100;
+  [1,a,1-a].forEach((ratio,j)=>{
+    c.strokeStyle=c.fillStyle=['#132f43','#c55a1b','#007968'][j];
+    c.lineWidth=j===0?2:3;c.setLineDash(j===2?[6,5]:[]);
+    c.beginPath();
+    for(let i=0;i<=300;i++)c.lineTo(x(i/3),y(curve(moments,i/3)*ratio));
+    c.stroke();c.setLineDash([]);c.beginPath();c.arc(x(s.p),y(s.total*ratio),5-j,0,2*pi);c.fill();
+  });
+}
+function render(){
+  const s=sample(+phase.value,+assist.value);
+  pose(s);chart(s);
+  txt('stage',names[+en][s.stage]);
+  txt('support',(en?['Double support','Right support','Left support']:['双足支撑','右足单支撑','左足单支撑'])[s.support]);
+  txt('pct',s.p.toFixed(1)+'%');txt('helpval',assist.value+'%');
+  for(const key of ['total','robot','human'])txt(key,(Math.abs(s[key])<.05?0:s[key]).toFixed(1));
+  events.forEach((b,i)=>b.setAttribute('aria-pressed',i===s.stage));
+  txt('play',anim?(en?'Pause':'暂停'):(en?'Play loop':'循环播放'));
+}
+function translate(){
+ document.documentElement.lang=en?'en':'zh-CN';
+ labels.forEach(l=>l.textContent=en?l.dataset.en:l.dataset.zh);
+ events.forEach((b,i)=>b.textContent=names[+en][i]);
+ txt('lang',en?'简体中文':'English');render();
+}
+function stop(){cancelAnimationFrame(anim);anim=0;}
+function seek(t){stop();position=t;phase.value=t;render()}
+function run(once){
+ stop();if(position>=100)position=0;
+ let last=performance.now(),remaining=100;
+ function advance(now){
+   const amount=Math.min(remaining,Math.max(0,now-last)*+speed.value/75);
+   last=now;position+=amount;if(once)remaining-=amount;
+   if(position>=100 && !(remaining===0 && position<100.0001))position%=100;
+   if(!remaining)stop();else anim=requestAnimationFrame(advance);
+   phase.value=position;render();
+ }
+ anim=requestAnimationFrame(advance);
+}
+phase.oninput=()=>seek(+phase.value);assist.oninput=render;
+el('lang').onclick=()=>{en=!en;translate()};
+el('play').onclick=()=>anim?seek(+phase.value):run(false);
+el('once').onclick=()=>run(true);
+el('reset').onclick=()=>{assist.value=50;speed.value=1;seek(12)};
+function scrub(e){seek(Math.max(0,Math.min(100,(e.clientX-plot.getBoundingClientRect().left-35)*100/(plot.clientWidth-55))))}
+plot.onpointerdown=e=>{plot.setPointerCapture(e.pointerId);scrub(e)};
+plot.onpointermove=e=>{if(plot.hasPointerCapture(e.pointerId))scrub(e)};
+function download(name,data,mime){
+ const url=URL.createObjectURL(new Blob([data],{type:mime}));
+ const a=document.createElement('a');a.href=url;a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+el('csv').onclick=()=>{
+ const rows=['phase_pct,phase_label,assistance_pct,right_knee_deg,left_knee_deg,total_Nm,robot_Nm,human_net_Nm,source'];
+ for(let i=0;i<=1000;i++){
+  const s=sample(i/10,+assist.value);
+  rows.push([s.p,names[1][s.stage],assist.value,...[s.right.angle,s.left.angle,s.total,s.robot,s.human].map(v=>v.toFixed(6)),'synthetic'].join(','));
+ }
+ download('gait-'+assist.value+'.csv',rows.join('\r\n'),'text/csv;charset=utf-8');
+};
+el('save').onclick=()=>{
+ const copy=document.documentElement.cloneNode(true);
+ copy.querySelector('#initial').textContent=JSON.stringify({p:+phase.value,a:+assist.value,speed:+speed.value,en});
+ copy.querySelector('#events').replaceChildren();
+ copy.querySelectorAll('[data-zh]').forEach(l=>l.textContent=l.dataset.zh);
+ download('Gait-Lab.html','<!doctype html>'+copy.outerHTML,'text/html;charset=utf-8');
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)seek(+phase.value)});
+new ResizeObserver(render).observe(plot);
+translate();
+
+</script></body></html>

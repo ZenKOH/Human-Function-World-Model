@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gait Lab · 步态与人机力矩</title>
+<style>
+*{box-sizing:border-box}
+:root{--muted:#e7eef2;--background:white;--viz-series-1:#007968;--viz-series-2:#c55a1b;--ink:#132f43;--line:#dae3e7}
+body{background:#f2f6f7;color:var(--ink);font:16px/1.5 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;margin:0}
+main{max-width:1190px;margin:auto;padding:22px}
+header,.row,nav,.keys{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:20px}
+.brand{letter-spacing:.16em;color:var(--viz-series-1);font:bold 12px system-ui}
+h1{font-size:clamp(24px,3vw,34px);margin:4px 0 0;letter-spacing:-.03em}
+button,select{background:white;border:1px solid #c6d4dc;color:var(--ink);font:inherit;font-size:14px;padding:8px 14px;cursor:pointer;border-radius:8px;min-height:40px}
+button:hover,select:hover{border-color:#008470;background:#edf9f6}
+#play{background:#11374a;color:white;min-width:100px}
+.dashboard{display:grid;grid-template-columns:36% 64%;background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.scene{display:block;margin:auto;width:100%;max-width:354px}
+aside,.data,.controls{padding:22px 26px;min-width:0}
+aside{background:#fafdfe;border-right:1px solid var(--line)}
+h2{margin:0;font-size:22px}small,.muted,footer{color:#526979;font-size:14px}
+#pct,#helpval{font-size:24px;font-weight:650;color:var(--viz-series-1)}
+.keys{justify-content:center;font-size:14px}
+i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--tone);margin-right:6px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0 15px}
+.metrics div{border-top:3px solid var(--tone);padding-top:8px}
+.metrics output{display:block;color:var(--tone);font-size:clamp(20px,2.7vw,32px);font-weight:650}
+#plot{width:100%;height:198px;display:block;cursor:crosshair;touch-action:pan-y}
+.controls{grid-column:1/-1;border-top:1px solid var(--line)}
+input{cursor:pointer;width:100%;margin:6px 0;accent-color:var(--viz-series-1);height:26px}
+#assist{accent-color:var(--viz-series-2)}
+#events{display:flex;gap:5px;flex-wrap:wrap}
+#events button{flex:1;white-space:nowrap;padding:5px 9px;font-size:13px}
+#events button[aria-pressed=true]{background:#dff3ed;color:#07574f;border-color:#86c7bc}
+details{margin-top:18px;background:white;padding:15px 21px;border-radius:12px}
+summary{cursor:pointer;font-weight:600}
+footer{padding:15px 2px}
+@media(max-width:800px){.dashboard{display:block}aside{border-right:0;border-bottom:1px solid var(--line)}main{padding:12px}.scene{max-width:245px}aside,.data,.controls{padding:14px}.metrics{font-size:13px}header,nav{gap:6px}button,select{padding:7px 10px}}
+</style></head>
+<body><main>
+<header><div><div class="brand">GAIT LAB &nbsp; / &nbsp; 01</div><h1 data-en="Walking with robotic assistance">步态训练中的人机力矩分配</h1></div>
+<nav><button id="lang">English</button><button id="csv" data-en="Export CSV">导出 CSV</button><button id="save" data-en="Save HTML">保存 HTML</button></nav></header>
+<div class="dashboard">
+<aside><div class="row"><h2 id="stage"></h2><output id="pct"></output></div>
+<div id="support" class="muted"></div>
+<!--scene-->
+<div class="keys"><span><i style="--tone:#007968"></i><span data-en="Right leg">右腿</span></span><span><i style="--tone:#c55a1b"></i><span data-en="Robot">机器人</span></span><span><i style="--tone:#a3b3bc"></i><span data-en="Left leg">左腿</span></span></div></aside>
+<section class="data">
+<div class="row"><h2 data-en="Right knee moment">右膝力矩</h2><small data-en="Extension + / Flexion −   ·   N·m">伸膝为正，屈膝为负　N·m</small></div>
+<div class="metrics">
+<div style="--tone:#132f43"><span data-en="Total demand">力矩总需求</span><output id="total"></output></div>
+<div style="--tone:#c55a1b"><span data-en="Robot">机器人辅助</span><output id="robot"></output></div>
+<div style="--tone:#007968"><span data-en="Human net">人体净力矩</span><output id="human"></output></div></div>
+<canvas id="plot" role="img" aria-label="Right knee moments over one simulated gait cycle"></canvas>
+<div class="row muted"><span data-en="Stance 0–60%">支撑期 0–60%</span><span data-en="Swing 60–100%">摆动期 60–100%</span></div>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0 10px">
+<div class="row"><label for="assist" data-en="Simulated robot assistance">模拟机器人辅助比例</label><output id="helpval"></output></div>
+<input type="range" min="0" max="100" value="50" id="assist"><div class="row muted"><span data-en="No assistance">无辅助</span><span data-en="Full assistance">全额辅助</span></div>
+</section>
+<section class="controls">
+<div class="row"><label for="phase" data-en="Right gait cycle">右侧步态周期</label><nav>
+<button id="play"></button><button id="once" data-en="One cycle">单周期</button>
+<select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+<button id="reset" data-en="Reset">重置</button></nav></div>
+<input type="range" id="phase" value="12" min="0" max="100" step=".1"><div id="events"></div></section>
+</div>
+<details><summary data-en="Model assumptions and equations">模型假设与计算公式</summary>
+<p>τ<sub>robot</sub> = α τ<sub>total</sub> &nbsp; · &nbsp; τ<sub>human</sub> = (1 − α) τ<sub>total</sub></p>
+<p data-en="The two-link leg model uses 0.43 m segments and a prescribed ankle path. The knee angle follows the cosine rule. The opposite leg is offset by half a cycle.">每侧大腿和小腿各长 0.43 米。根据预设踝关节轨迹，用余弦定理求膝角。左右腿相差半个步态周期。</p>
+<p data-en="The signed total moment is an illustrative input interpolated from 20 samples. Changing α redistributes this moment while holding gait fixed. Identical curves overlap. One cycle plays in 7.5 seconds at 1×.">总力矩来自 20 个教学样本的周期插值。改变辅助比例 α 时步态不变，只改变力矩分配。数值相同的曲线会重合。1× 慢放周期为 7.5 秒。</p>
+</details>
+<footer data-en="Simulated data only. Net human moment includes passive effects and cannot quantify voluntary effort. No device connection or clinical use.">仅供教学模拟。人体净力矩包含被动成分，不能代表主动肌力。未连接医疗设备，不用于临床决策。</footer>
+</main>
+<script id="initial" type="application/json">{"p":12,"a":50,"speed":1,"en":false}</script>
+<script>
+/*model*/
+/*ui*/
+</script></body></html>
